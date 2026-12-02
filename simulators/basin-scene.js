@@ -69,7 +69,7 @@ function createBasin(canvas, values) {
   }
   profile.push(profile[0]);mesh(new T.LatheGeometry(profile,160),grey);
   const strips=[];
-  values.forEach(({set,k,lean,rise,color})=>{
+  values.forEach(({name,set,k,lean,rise,color})=>{
     const yaw=set*25*Math.PI/180, tilt=lean*Math.PI/180, d=k*.9;
     const half=Math.sqrt(3.35**2-d*d), radius=(half*half+rise*rise)/(2*rise), end=Math.asin(half/radius);
     function path(off,from,to){
@@ -86,21 +86,23 @@ function createBasin(canvas, values) {
     Object.assign(brass.uniforms,{bandTone:U(vec(...color)),bandLevel:U(0),bandCentre:U(0)});
     tube(path(0,-end,end),.0762,brass,100);
     for(const sign of [-1,1])tube(path(0,sign*end,sign*(end-.3/radius)),.086,socket,8);
-    const mat=new T.ShaderMaterial({uniforms:{...env,tone:U(vec(...color)),power:U(0),progress:U(0)},
+    const mat=new T.ShaderMaterial({uniforms:{...env,tone:U(vec(...color)),power:U(0),progress:U(0),steady:U(0)},
       vertexShader:`varying float t;void main(){t=uv.x;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-      fragmentShader:`varying float t;uniform vec3 tone;uniform float power,progress,sun,dusk;
+      fragmentShader:`varying float t;uniform vec3 tone;uniform float power,progress,sun,dusk,steady;
         void main(){float b=1.-smoothstep(.035,.098,abs(t-progress));
-        gl_FragColor=vec4(mix(vec3(.21,.19,.17)*(.65+sun*.7+dusk*.35),tone,power*b),1.);}`});
+        vec3 idle=mix(vec3(.21,.19,.17)*(.65+sun*.7+dusk*.35),vec3(.96,.67,.47),steady);
+        gl_FragColor=vec4(mix(idle,tone,power*b),1.);}`});
     const trim=end-.31/radius;
     for(const off of [-.0712,.0712])tube(path(off,-trim,trim),.015,mat,96);
-    strips.push({strip:mat.uniforms,rib:brass.uniforms,trimRatio:trim/end});
+    strips.push({name,strip:mat.uniforms,rib:brass.uniforms,trimRatio:trim/end});
   });
   for(const deg of [59,69,79,101,111,121]){
     const a=deg*Math.PI/180;
     mesh(new T.BoxGeometry(.5,.02,.3),grey,3.35*Math.cos(a),.085,-3.35*Math.sin(a)).rotation.y=a-Math.PI/2;
   }
   mesh(new T.CylinderGeometry(.024,.024,.9,12),grey,0,.523,-3.55);
-  mesh(new T.CylinderGeometry(.065,.065,.13,16),metal([.82,.84,.78],.6),0,1.038,-3.55);
+  const lantern=new T.MeshBasicMaterial();
+  mesh(new T.CylinderGeometry(.065,.065,.13,16),lantern,0,1.038,-3.55).name='Independent navigation light';
   const target=new T.WebGLRenderTarget(800,500,{minFilter:T.LinearFilter,magFilter:T.LinearFilter});
   const lakeUniforms={...env, mirror:U(target.texture), size:U(new T.Vector2()),waves:U(.15)};
   const water=new T.Mesh(new T.PlaneGeometry(420,420),new T.ShaderMaterial({
@@ -147,7 +149,9 @@ function createBasin(canvas, values) {
     env.sun.value=T.MathUtils.smoothstep(solar,-.45,.45);
     env.dusk.value=Math.exp(-Math.pow((solar+.30)/.29,2));
     env.seconds.value=seconds;lakeUniforms.waves.value=waves;
-    strips.forEach(({strip,rib,trimRatio},i)=>{
+    lantern.color.setScalar(.35+.62*(1-env.sun.value));
+    strips.forEach(({name,strip,rib,trimRatio},i)=>{
+      strip.steady.value=state.steadyGlow && name==='Water' ? .78 : 0;
       strip.power.value=rib.bandLevel.value=levels[i];strip.progress.value=progress;
       rib.bandCentre.value=.5+(progress-.5)*trimRatio;
     });

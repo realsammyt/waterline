@@ -11,7 +11,8 @@
   const order=[0,2,4,5,3,1], reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const $=id=>document.getElementById(id);
   const zero=()=>Array(6).fill(0);
-  let minute=1164, seconds=0, view=0, playing=false, last=performance.now(), dirty=true;
+  // The review plate links to an empty hour after its opening thread.
+  let minute=location.hash==='#quiet-hour' ? 23*60+24 : 1164, seconds=0, view=0, playing=false, last=performance.now(), dirty=true;
   let wakeStart=0, pending=zero();
   let previewEnd=null;
   const samples=new Set([19,22]);
@@ -126,9 +127,9 @@
       counts.forEach((n,i)=>{
         if(high&&2*n>=high){levels[i]=n===high?1:.66*n/high+.12;names.push(values[i].name+(n===high?'':' (dimmer)'));}
       });
-      message=(samples.has(hour)?'Example chord · ':'')+(names.join(' + ')||'Quiet hour. No choices held.');
+      message=(samples.has(hour)?'Example chord · ':'')+(names.join(' + ')||'Zero votes · Steady glow on the tallest rib');
     }
-    return {phase,message,levels,progress};
+    return {phase,message,levels,progress,steadyGlow:phase!=='Day' && elapsed>=6 && high===0};
   }
   function update(){
     const {phase,message}=lighting();
